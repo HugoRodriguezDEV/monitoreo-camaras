@@ -27,6 +27,7 @@ type Canal struct {
 // Identidad es la "huella" del DVR. MAC y Serie permiten volver a encontrarlo si
 // cambia de IP. Cualquier campo puede venir vacío si la marca no lo expone.
 type Identidad struct {
+	Nombre   string  `json:"nombre,omitempty"`
 	Marca    string  `json:"marca"` // hikvision | dahua | uniview | xmeye | onvif | rtsp
 	Modelo   string  `json:"modelo"`
 	Serie    string  `json:"serie"`

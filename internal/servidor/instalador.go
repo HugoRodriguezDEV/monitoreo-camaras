@@ -109,6 +109,9 @@ func (i *instaladorAPI) handler() http.Handler {
 	mux.HandleFunc("PUT /api/instalador/central", i.guardarCentral)
 	mux.HandleFunc("GET /api/instalador/sucursales-central", i.sucursales)
 	mux.HandleFunc("POST /api/instalador/enviar", i.enviar)
+	mux.HandleFunc("POST /api/instalador/envios", i.altaEnvio)
+	mux.HandleFunc("POST /api/instalador/envios/configurar", i.configurarEnvio)
+	mux.HandleFunc("GET /api/instalador/envios/{id}/video", i.videoEnvio)
 	mux.HandleFunc("POST /api/instalador/exportar", i.exportar)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fallo(w, 404, "Ruta no encontrada") })
 	return servir(config.Config{}, nil, nil, web.Dist, mux, true)
@@ -229,10 +232,19 @@ func (i *instaladorAPI) identificar(w http.ResponseWriter, r *http.Request) {
 	}
 	var lista []sucursalVinculo
 	central := i.destino()
-	if central.Token != "" {
+	envio := r.URL.Query().Get("envio") == "1"
+	if !envio && central.Token != "" {
 		_ = i.pedirCentral(r.Context(), central, http.MethodGet, "/api/vinculo/sucursales", nil, &lista)
 	}
-	escribirJSON(w, map[string]any{"identidad": identidad, "advertencias": advertencias(d, identidad, lista)})
+	avisos := advertencias(d, identidad, lista)
+	if envio {
+		for n := range avisos {
+			if avisos[n].Codigo == "dhcp" {
+				avisos[n].Mensaje = "El módem puede cambiar la dirección del DVR. Reserva su dirección en el módem para encontrarlo fácilmente en la próxima visita."
+			}
+		}
+	}
+	escribirJSON(w, map[string]any{"identidad": identidad, "advertencias": avisos})
 }
 
 func (i *instaladorAPI) foto(w http.ResponseWriter, r *http.Request) {
@@ -285,7 +297,7 @@ func (e errorCentral) Error() string { return e.mensaje }
 
 func (i *instaladorAPI) pedirCentral(ctx context.Context, c destinoCentral, metodo, ruta string, cuerpo any, destino any) error {
 	if c.URL == "" || c.Token == "" {
-		return errorCentral{400, "Primero vincula el instalador con la central"}
+		return errorCentral{400, "Primero autoriza esta laptop en la central"}
 	}
 	var datos []byte
 	if cuerpo != nil {
@@ -314,7 +326,7 @@ func (i *instaladorAPI) pedirCentral(ctx context.Context, c destinoCentral, meto
 			return errorCentral{500, "La central devolvió una respuesta inválida"}
 		}
 	case 401, 403:
-		return errorCentral{resp.StatusCode, "La central rechazó el token de vínculo"}
+		return errorCentral{resp.StatusCode, "La central rechazó el código de esta laptop"}
 	case 400, 404, 409:
 		return errorCentral{resp.StatusCode, "La central rechazó la solicitud. Revisa los datos y la dirección"}
 	default:
