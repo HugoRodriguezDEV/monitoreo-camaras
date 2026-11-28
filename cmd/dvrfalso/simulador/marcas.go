@@ -20,6 +20,10 @@ var flujoHik = regexp.MustCompile(`^/ISAPI/Streaming/channels/(\d+)02$`)
 
 func (s servidor) hikvision(w http.ResponseWriter, r *http.Request) {
 	ruta := r.URL.Path
+	if m := rutaRTMPHik.FindStringSubmatch(ruta); m != nil {
+		s.envioHik(w, r, m)
+		return
+	}
 	if r.Method == "GET" {
 		if m := fotoHik.FindStringSubmatch(ruta); m != nil {
 			s.foto(w, m[1])
@@ -28,7 +32,7 @@ func (s servidor) hikvision(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml")
 		switch ruta {
 		case "/ISAPI/System/deviceInfo":
-			fmt.Fprintf(w, "<DeviceInfo><model>DS-SIMULADO</model><serialNumber>%s</serialNumber><macAddress>%s</macAddress><firmwareVersion>V4.0.0</firmwareVersion></DeviceInfo>", escapar(s.Serie), escapar(s.MAC))
+			fmt.Fprintf(w, "<DeviceInfo><deviceName>DVR Hikvision de prueba</deviceName><model>DS-SIMULADO</model><serialNumber>%s</serialNumber><macAddress>%s</macAddress><firmwareVersion>V4.0.0</firmwareVersion></DeviceInfo>", escapar(s.Serie), escapar(s.MAC))
 			return
 		case "/ISAPI/System/Network/interfaces":
 			tipo := "static"
@@ -80,7 +84,7 @@ func (s servidor) dahua(w http.ResponseWriter, r *http.Request) {
 	case "/cgi-bin/magicBox.cgi":
 		switch q.Get("action") {
 		case "getSystemInfo":
-			fmt.Fprintf(w, "deviceType=XVR-SIMULADO\r\nserialNumber=%s\r\nversion=4.0.0\r\n", s.Serie)
+			fmt.Fprintf(w, "deviceName=DVR Dahua de prueba\r\ndeviceType=XVR-SIMULADO\r\nserialNumber=%s\r\nversion=4.0.0\r\n", s.Serie)
 		case "getSerialNo":
 			fmt.Fprintf(w, "sn=%s\r\n", s.Serie)
 		case "getDeviceType":
@@ -93,11 +97,24 @@ func (s servidor) dahua(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 		}
 	case "/cgi-bin/configManager.cgi":
+		if q.Get("action") == "setConfig" {
+			s.envioDahua(w, r)
+			return
+		}
 		if q.Get("action") != "getConfig" {
 			http.NotFound(w, r)
 			return
 		}
 		switch q.Get("name") {
+		case "RTMP":
+			if s.SinRTMP {
+				http.NotFound(w, r)
+				return
+			}
+			for n := 0; n < s.Canales; n++ {
+				p := fmt.Sprintf("table.RTMP[%d].", n)
+				fmt.Fprintf(w, "%sEnable=false\r\n%sStreamType=0\r\n%sCustomAddress=\r\n%sCustomEnable=false\r\n", p, p, p, p)
+			}
 		case "Network":
 			fmt.Fprintf(w, "table.Network.DefaultInterface=eth0\r\ntable.Network.eth0.PhysicalAddress=%s\r\ntable.Network.eth0.DhcpEnable=%t\r\n", s.MAC, s.DHCP)
 		case "ChannelTitle":

@@ -16,6 +16,8 @@ type Opciones struct {
 	Canales                              int
 	H265                                 map[int]bool
 	DHCP                                 bool
+	SinRTMP                              bool
+	AlConfigurarRTMP                     func(canal int, direccion string)
 }
 type servidor struct {
 	Opciones

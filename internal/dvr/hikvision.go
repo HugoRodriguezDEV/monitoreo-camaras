@@ -11,6 +11,7 @@ type hikvision struct{ equipo }
 
 type dispositivoHik struct {
 	XMLName  struct{} `xml:"DeviceInfo"`
+	Nombre   string   `xml:"deviceName"`
 	Modelo   string   `xml:"model"`
 	Serie    string   `xml:"serialNumber"`
 	MAC      string   `xml:"macAddress"`
@@ -43,7 +44,7 @@ func (h hikvision) Identificar(ctx context.Context) (Identidad, error) {
 	if err := h.leer(ctx, "System/deviceInfo", &info); err != nil {
 		return Identidad{}, err
 	}
-	id := Identidad{Marca: h.Marca, Modelo: info.Modelo, Serie: info.Serie, MAC: mac(info.MAC), Firmware: info.Firmware, Canales: []Canal{}}
+	id := Identidad{Marca: h.Marca, Nombre: info.Nombre, Modelo: info.Modelo, Serie: info.Serie, MAC: mac(info.MAC), Firmware: info.Firmware, Canales: []Canal{}}
 	var red struct {
 		Interfaces []struct {
 			MAC  string `xml:"Link>MACAddress"`

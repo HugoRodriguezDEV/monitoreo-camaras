@@ -17,6 +17,13 @@ func Stream(sucursal string, canal int, hd bool) string {
 	return nombre
 }
 
+func URLSucursal(r config.Receptor, s config.Sucursal, canal int, hd bool) string {
+	if s.DVR.Envio {
+		return "rtsp://" + r.RTSP + "/" + config.RutaCamara(s.ID, canal)
+	}
+	return URL(s.DVR, canal, hd)
+}
+
 func URL(d config.DVR, canal int, hd bool) string {
 	protocolo := "rtsp"
 	subtipo := 1

@@ -92,7 +92,7 @@ func servir(cfg config.Config, actual func() (config.Config, uint64), estado fun
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ruta := path.Clean(r.URL.Path)
-		for _, grupo := range []string{"/api/admin", "/api/vinculo", "/api/instalador"} {
+		for _, grupo := range []string{"/api/admin", "/api/vinculo", "/api/instalador", "/api/receptor"} {
 			if ruta == grupo || strings.HasPrefix(ruta, grupo+"/") {
 				if api != nil {
 					api.ServeHTTP(w, r)

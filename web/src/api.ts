@@ -1,15 +1,15 @@
 export type Camara = { canal: number; nombre: string; clave: boolean }
 export type Dvr = {
   host: string; marca: string; puerto: number; usuario: string; password: string
-  tienePassword?: boolean; rutaSub: string; rutaPrincipal: string
+  tienePassword?: boolean; envio?: boolean; puertoWeb?: number; rutaSub: string; rutaPrincipal: string
 }
 export type Huella = { marca?: string; modelo?: string; serie?: string; mac?: string; actualizada?: string }
 export type Sucursal = {
   id: string; nombre: string; dvr: Dvr; camaras: Camara[]
-  huella?: Huella; enLinea?: boolean; error?: string
+  huella?: Huella; enLinea?: boolean; error?: string; desde?: string
 }
 export type Identificacion = {
-  identidad: Huella & { canales?: (Camara & { conectado: boolean })[] }
+  identidad: Huella & { nombre?: string; canales?: (Camara & { conectado: boolean })[] }
   advertencias?: { nivel: 'aviso' | 'error'; codigo: string; mensaje: string }[]
 }
 export type Ajustes = {

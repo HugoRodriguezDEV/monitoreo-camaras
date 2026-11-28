@@ -97,7 +97,15 @@ func ejecutar(ctx context.Context, args []string) error {
 func comprobar(ctx context.Context, cfg config.Config, mostrar bool) {
 	alcanzables := make([]bool, len(cfg.Sucursales))
 	var grupo sync.WaitGroup
+	var rutas map[string]bool
+	if cfg.Receptor.Publico != "" {
+		rutas, _ = salud.RutasRecibidas(ctx, cfg.Receptor)
+	}
 	for i, suc := range cfg.Sucursales {
+		if suc.DVR.Envio {
+			alcanzables[i] = len(salud.CanalesRecibidos(suc, rutas)) > 0
+			continue
+		}
 		grupo.Go(func() {
 			_, err := salud.SondearTCP(ctx, suc.DVR.Direccion())
 			alcanzables[i] = err == nil
@@ -112,7 +120,7 @@ func comprobar(ctx context.Context, cfg config.Config, mostrar bool) {
 		fmt.Printf("%s (%s) · marca %s · alcanzable: %s\n", suc.ID, suc.Nombre, suc.DVR.Marca, alcance)
 		for _, c := range suc.Camaras {
 			for _, hd := range []bool{false, true} {
-				direccion := marcas.URL(suc.DVR, c.Canal, hd)
+				direccion := marcas.URLSucursal(cfg.Receptor, suc, c.Canal, hd)
 				if !mostrar {
 					direccion = marcas.Enmascarar(direccion)
 				}

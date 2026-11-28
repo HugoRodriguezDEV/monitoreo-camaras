@@ -286,19 +286,21 @@ type sucursalAdmin struct {
 		config.DVR
 		TienePassword bool `json:"tienePassword"`
 	} `json:"dvr"`
-	EnLinea bool   `json:"enLinea"`
-	Error   string `json:"error"`
+	EnLinea bool      `json:"enLinea"`
+	Desde   time.Time `json:"desde"`
+	Error   string    `json:"error"`
 }
 
 func vistaSucursal(s config.Sucursal, estado salud.Estado) sucursalAdmin {
 	vista := sucursalAdmin{Sucursal: s}
+	vista.ClaveEnvio = ""
 	vista.DVR.DVR = s.DVR
 	vista.DVR.TienePassword = s.DVR.Password != ""
 	vista.DVR.Password = ""
 	vista.Sucursal.DVR.Password = ""
 	for _, actual := range estado.Sucursales {
 		if s.ID == actual.ID {
-			vista.EnLinea, vista.Error = actual.EnLinea, actual.Error
+			vista.EnLinea, vista.Error, vista.Desde = actual.EnLinea, actual.Error, actual.Desde
 			break
 		}
 	}
@@ -327,6 +329,14 @@ func (c *central) guardarSucursal(w http.ResponseWriter, r *http.Request, crear,
 		}
 		s.ID = id
 	}
+	s.ClaveEnvio = ""
+	if vinculo && s.DVR.Envio {
+		fallo(w, 400, "Usa el asistente para dar de alta el envío de video")
+		return
+	}
+	if s.DVR.Envio {
+		s.ClaveEnvio = secreto()
+	}
 	err := c.a.EditarSucursales(func(lista []config.Sucursal) ([]config.Sucursal, error) {
 		i := almacen.Indice(lista, s.ID)
 		switch {
@@ -338,6 +348,12 @@ func (c *central) guardarSucursal(w http.ResponseWriter, r *http.Request, crear,
 			return nil, almacen.ErrExiste
 		}
 		anterior := lista[i]
+		if vinculo && anterior.DVR.Envio {
+			return nil, almacen.ErrConflicto
+		}
+		if s.DVR.Envio && anterior.DVR.Envio && anterior.ClaveEnvio != "" {
+			s.ClaveEnvio = anterior.ClaveEnvio
+		}
 		if s.DVR.Password == "" {
 			s.DVR.Password = anterior.DVR.Password
 		}
@@ -381,6 +397,10 @@ func (c *central) operarDVR(w http.ResponseWriter, r *http.Request, reiniciar bo
 		return
 	}
 	s := cfg.Sucursales[i]
+	if s.DVR.Envio {
+		fallo(w, 409, "El DVR se administra desde la sucursal")
+		return
+	}
 	fallar := func(err error) {
 		if reiniciar && errors.Is(err, dvr.ErrNoSoportado) {
 			fallo(w, 501, "La marca no permite reiniciar el DVR")
@@ -619,6 +639,10 @@ func (c *central) rutas() *http.ServeMux {
 		}
 		escribirJSON(w, map[string]any{"ok": true, "central": nombre})
 	})
+	mux.HandleFunc("POST /api/receptor/auth", c.autenticarReceptor)
+	vinculo("POST /api/vinculo/envios", c.altaEnvio)
+	vinculo("GET /api/vinculo/envios/{id}/video", c.videoSucursal)
+	admin("GET /api/admin/sucursales/{id}/video", c.videoSucursal)
 	vinculo("GET /api/vinculo/sucursales", c.sucursalesVinculo)
 	vinculo("PUT /api/vinculo/sucursales/{id}", func(w http.ResponseWriter, r *http.Request) { c.guardarSucursal(w, r, false, true) })
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fallo(w, 404, "Ruta no encontrada") })

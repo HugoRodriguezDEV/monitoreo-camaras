@@ -83,3 +83,4 @@
 @media (max-width: 440px) {
   .gestion .al-final { margin-inline-start: 0; }
 }
+.asistente-envio button { min-height: 44px; }

@@ -1,0 +1,23 @@
+# El monitor y MediaMTX deben compartir la interfaz local del VPS.
+authMethod: http
+authHTTPAddress: http://127.0.0.1:8080/api/receptor/auth
+authHTTPExclude: []
+
+rtmp: yes
+rtmpAddress: :1935
+
+rtsp: yes
+rtspAddress: 127.0.0.1:8654
+rtspTransports: [tcp]
+
+api: yes
+apiAddress: 127.0.0.1:9997
+
+hls: no
+webrtc: no
+srt: no
+moq: no
+
+paths:
+  '~^[a-z0-9_]+/cam[1-9][0-9]*$':
+    source: publisher

@@ -38,7 +38,7 @@ func (d dahua) Identificar(ctx context.Context) (Identidad, error) {
 	if err != nil && !opcional(err) {
 		return Identidad{}, err
 	}
-	id := Identidad{Marca: d.Marca, Modelo: info["deviceType"], Serie: info["serialNumber"], Firmware: info["version"], Canales: []Canal{}}
+	id := Identidad{Marca: d.Marca, Nombre: info["deviceName"], Modelo: info["deviceType"], Serie: info["serialNumber"], Firmware: info["version"], Canales: []Canal{}}
 	for _, c := range []struct {
 		accion, clave string
 		valor         *string
@@ -53,6 +53,10 @@ func (d dahua) Identificar(ctx context.Context) (Identidad, error) {
 			return Identidad{}, err
 		}
 		*c.valor = m[c.clave]
+	}
+	if id.Nombre == "" {
+		nombre, _ := d.leer(ctx, "magicBox.cgi?action=getMachineName")
+		id.Nombre = nombre["name"]
 	}
 	red, err := d.leer(ctx, "configManager.cgi?action=getConfig&name=Network")
 	if err != nil && !opcional(err) {

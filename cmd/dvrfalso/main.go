@@ -22,7 +22,9 @@ func main() {
 	flag.StringVar(&op.Serie, "serie", "SIMULADO-001", "número de serie simulado")
 	h265 := flag.String("h265", "3", "canales H.265 separados por comas")
 	flag.BoolVar(&op.DHCP, "dhcp", false, "simular una dirección IP asignada por el módem")
+	flag.BoolVar(&op.SinRTMP, "sin-rtmp", false, "simular un DVR sin envío RTMP")
 	flag.Parse()
+	op.AlConfigurarRTMP = publicarRTMP()
 	if op.Canales < 1 {
 		log.Fatal("se requiere al menos un canal")
 	}
