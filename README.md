@@ -107,13 +107,27 @@ abrir manualmente la URL que imprime.
 2. Haz doble clic en el archivo. Si Windows muestra el aviso de SmartScreen porque el ejecutable aún no está firmado, selecciona **Más información → Ejecutar de todas formas** después de comprobar que lo descargaste desde la publicación del proyecto.
 3. Se abrirá la ventana **Monitor de cámaras — Instalador**. Si te pide instalar Microsoft Edge WebView2, acepta para que Windows pueda mostrar el asistente.
 
-Estos son los pasos que verás en la ventana.
+## Asistente en macOS
 
-1. **Central.** Escribe la dirección de la computadora que muestra las cámaras y el token que genera su panel en **Vínculos**. Si trabajas sin conexión a la central, elige **Sin conexión, solo exportar**.
-2. **Buscar.** Conecta la computadora a la misma red que el grabador (DVR) y pulsa **Buscar DVR**. Los DVR probables aparecen primero, con sus puertos detectados, y los demás quedan en **Otros equipos en la red**. Si ya conoces la dirección del DVR, elige **Agregar a mano**.
-3. **Acceso.** Escribe el usuario y la contraseña del grabador y pulsa **Identificar y ver cámaras**.
-4. **Revisión y vista previa.** Revisa las imágenes, nombra las cámaras e indica cuáles deben aparecer en la vista general de la tele. Agrega los canales manualmente si el DVR no los informa.
-5. **Enviar.** Indica el nombre y el identificador de la sucursal. Envía la configuración a la central o guárdala con **Exportar archivo**. El archivo contiene la contraseña del DVR, así que guárdalo en un lugar seguro.
+Descarga `monitor-darwin-arm64` en Mac con Apple Silicon o `monitor-darwin-amd64` en Mac con Intel desde los archivos de la publicación. Desde Terminal, entra a la carpeta de descarga y ejecuta estos comandos con el nombre del archivo que bajaste.
+
+```sh
+chmod +x monitor-darwin-arm64
+xattr -d com.apple.quarantine monitor-darwin-arm64
+./monitor-darwin-arm64 instalador
+```
+
+El asistente se abre en tu navegador.
+
+## Instalar un DVR que envía video
+
+1. Antes de la visita, pide el código en **Laptops autorizadas** del panel. Guarda una vez ese código y la dirección de la central en el asistente.
+2. Conecta la laptop al WiFi de la sucursal. Pulsa **Buscar DVR**, elige el equipo y escribe la contraseña del DVR.
+3. Pulsa **Preparar las cámaras** y espera hasta que el asistente confirme que llegó el video de todas las cámaras. Si el DVR requiere configuración manual, usa las direcciones que aparecen en pantalla.
+
+La guía del VPS describe cómo activar este modo. [Recibir video de los DVR](deploy/vps/README.md)
+
+Para conexiones directas al DVR o exportar un archivo de configuración, abre **Avanzado → Instalación directa o exportar archivo**. El archivo exportado contiene la contraseña del DVR.
 
 ### Compilar el asistente en Windows
 

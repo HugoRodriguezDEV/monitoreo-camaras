@@ -28,9 +28,10 @@ jobs:
         run: |
           for arch in amd64 arm64; do
             GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "dist/monitor-linux-$arch" ./cmd/monitor
+            CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "dist/monitor-darwin-$arch" ./cmd/monitor
           done
           cp monitor.example.yaml deploy/pc-central/instalar.sh deploy/pc-central/monitor.service dist/
-          cd dist && sha256sum monitor-linux-* > SHA256SUMS
+          cd dist && sha256sum monitor-linux-* monitor-darwin-* > SHA256SUMS
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
