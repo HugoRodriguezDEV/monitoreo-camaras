@@ -397,6 +397,10 @@ func (c *central) operarDVR(w http.ResponseWriter, r *http.Request, reiniciar bo
 		return
 	}
 	s := cfg.Sucursales[i]
+	if s.DVR.Envio {
+		fallo(w, 409, "El DVR se administra desde la sucursal")
+		return
+	}
 	fallar := func(err error) {
 		if reiniciar && errors.Is(err, dvr.ErrNoSoportado) {
 			fallo(w, 501, "La marca no permite reiniciar el DVR")

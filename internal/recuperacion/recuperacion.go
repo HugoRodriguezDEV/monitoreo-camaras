@@ -88,6 +88,9 @@ func (r *Recuperador) revisar(lanzar func(config.Sucursal, netip.Prefix)) {
 	}
 	umbral := time.Duration(cfg.Salud.RecuperarTrasMinutos) * time.Minute
 	for _, s := range cfg.Sucursales {
+		if s.DVR.Envio {
+			continue
+		}
 		desde, caida := caidas[s.ID]
 		if !caida || ahora.Sub(desde) < umbral || s.Huella == nil || (s.Huella.MAC == "" && s.Huella.Serie == "") {
 			continue
