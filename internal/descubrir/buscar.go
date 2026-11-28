@@ -125,6 +125,7 @@ func buscar(ctx context.Context, op Opciones) ([]Hallazgo, error) {
 	for ip, h := range hallazgos {
 		h.MAC = arp[ip]
 		h.Puertos = slices.Compact(h.Puertos)
+		clasificar(&h)
 		lista = append(lista, h)
 	}
 	sort.Slice(lista, func(i, j int) bool { return netip.MustParseAddr(lista[i].IP).Less(netip.MustParseAddr(lista[j].IP)) })
@@ -206,10 +207,25 @@ func sondear(ctx context.Context, ip string, puertos []int) Hallazgo {
 			break
 		}
 	}
-	if h.Pista == "" && len(h.Puertos) > 0 {
-		h.Pista = "puertos de DVR abiertos"
-	}
 	return h
+}
+
+func clasificar(h *Hallazgo) {
+	h.Probable = h.ONVIF || h.Marca != ""
+	puertos := make([]string, 0, len(h.Puertos))
+	for _, p := range h.Puertos {
+		switch p {
+		case 554, 8000, 8899, 34567, 37777:
+			h.Probable = true
+		}
+		puertos = append(puertos, strconv.Itoa(p))
+	}
+	if len(puertos) > 0 {
+		if h.Pista != "" {
+			h.Pista += " · "
+		}
+		h.Pista += "Puertos detectados: " + strings.Join(puertos, ", ")
+	}
 }
 
 func marcaPuerto(p int) (string, string) {

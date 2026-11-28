@@ -10,16 +10,17 @@ import (
 	"net/netip"
 )
 
-// Hallazgo es un equipo que parece DVR o cámara.
+// Hallazgo es un equipo detectado durante la búsqueda.
 type Hallazgo struct {
 	IP  string `json:"ip"`
 	MAC string `json:"mac"` // solo en la red local (ARP); "" a través de Tailscale
 	// Marca probable sin credenciales: hikvision | dahua | uniview | xmeye | onvif | "".
-	Marca   string `json:"marca"`
-	Modelo  string `json:"modelo"` // si lo anuncia ONVIF o el banner HTTP
-	Puertos []int  `json:"puertos"`
-	ONVIF   bool   `json:"onvif"`
-	// Motivo legible: "ONVIF", "puerto 37777 (Dahua)", "cabecera HTTP de Hikvision"…
+	Marca    string `json:"marca"`
+	Modelo   string `json:"modelo"` // si lo anuncia ONVIF o el banner HTTP
+	Puertos  []int  `json:"puertos"`
+	ONVIF    bool   `json:"onvif"`
+	Probable bool   `json:"probable"`
+	// Señales de identificación y puertos detectados, para mostrar al usuario.
 	Pista string `json:"pista"`
 }
 

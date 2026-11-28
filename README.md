@@ -110,7 +110,7 @@ abrir manualmente la URL que imprime.
 Estos son los pasos que verás en la ventana.
 
 1. **Central.** Escribe la dirección de la computadora que muestra las cámaras y el token que genera su panel en **Vínculos**. Si trabajas sin conexión a la central, elige **Sin conexión, solo exportar**.
-2. **Buscar.** Conecta la computadora a la misma red que el grabador (DVR). Pulsa **Buscar DVR** y elige el equipo encontrado. Si ya conoces su dirección, puedes agregarlo a mano.
+2. **Buscar.** Conecta la computadora a la misma red que el grabador (DVR) y pulsa **Buscar DVR**. Los DVR probables aparecen primero, con sus puertos detectados, y los demás quedan en **Otros equipos en la red**. Si ya conoces la dirección del DVR, elige **Agregar a mano**.
 3. **Acceso.** Escribe el usuario y la contraseña del grabador y pulsa **Identificar y ver cámaras**.
 4. **Revisión y vista previa.** Revisa las imágenes, nombra las cámaras e indica cuáles deben aparecer en la vista general de la tele. Agrega los canales manualmente si el DVR no los informa.
 5. **Enviar.** Indica el nombre y el identificador de la sucursal. Envía la configuración a la central o guárdala con **Exportar archivo**. El archivo contiene la contraseña del DVR, así que guárdalo en un lugar seguro.

@@ -23,8 +23,9 @@ const intentos = new Map()
 const vinculos = new Map()
 const barridos = new Map()
 const hallazgos = [
-  { ip: dvr.host, mac: huella.mac, marca: 'dahua', modelo: huella.modelo, puertos: [80, 554, 37777], onvif: true, pista: 'El equipo se anunció como Dahua.' },
-  { ip: '192.168.1.64', mac: '', marca: 'hikvision', modelo: 'DS-7204', puertos: [80, 554, 8000], onvif: false, pista: 'La página de acceso se identificó como Hikvision.' },
+  { ip: dvr.host, mac: huella.mac, marca: 'dahua', modelo: huella.modelo, puertos: [80, 554, 37777], onvif: true, probable: true, pista: 'ONVIF · Puertos detectados: 80, 554, 37777' },
+  { ip: '192.168.1.64', mac: '', marca: 'hikvision', modelo: 'DS-7204', puertos: [80, 554, 8000], onvif: false, probable: true, pista: 'cabecera HTTP de hikvision · Puertos detectados: 80, 554, 8000' },
+  { ip: '192.168.1.1', mac: '', marca: '', modelo: '', puertos: [80], onvif: false, probable: false, pista: 'Puertos detectados: 80' },
 ]
 
 function identificar(marca) {
