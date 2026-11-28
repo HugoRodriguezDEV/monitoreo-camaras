@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,7 +29,7 @@ func TestBuscar(t *testing.T) {
 			c.Close()
 		}
 	}()
-	for _, cabecera := range []string{"Server", "WWW-Authenticate"} {
+	for _, cabecera := range []string{"Server", "WWW-Authenticate", "sin marca"} {
 		t.Run(cabecera, func(t *testing.T) {
 			httpDVR := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Header.Get("Authorization") != "" {
@@ -36,7 +37,7 @@ func TestBuscar(t *testing.T) {
 				}
 				if cabecera == "Server" {
 					w.Header().Set("Server", "Hikvision-Webs")
-				} else {
+				} else if cabecera == "WWW-Authenticate" {
 					w.Header().Set("WWW-Authenticate", `Digest realm="Login to XVR", nonce="abc"`)
 				}
 				w.WriteHeader(401)
@@ -58,13 +59,20 @@ func TestBuscar(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			marca := "hikvision"
-			if cabecera == "WWW-Authenticate" {
+			var marca string
+			switch cabecera {
+			case "Server":
+				marca = "hikvision"
+			case "WWW-Authenticate":
 				marca = "dahua"
 			}
 			if len(hallazgos) != 1 || hallazgos[0].IP != "127.0.0.1" || len(hallazgos[0].Puertos) != 2 ||
-				hallazgos[0].Marca != marca || hallazgos[0].Pista != "cabecera HTTP de "+marca || !reflect.DeepEqual(progreso, []int{0, 1}) {
+				hallazgos[0].Marca != marca || hallazgos[0].Probable != (marca != "") ||
+				!strings.Contains(hallazgos[0].Pista, "Puertos detectados: ") || !reflect.DeepEqual(progreso, []int{0, 1}) {
 				t.Fatalf("hallazgos: %+v, progreso: %v", hallazgos, progreso)
+			}
+			if marca != "" && !strings.HasPrefix(hallazgos[0].Pista, "cabecera HTTP de "+marca) {
+				t.Fatalf("pista: %s", hallazgos[0].Pista)
 			}
 		})
 	}
@@ -72,6 +80,31 @@ func TestBuscar(t *testing.T) {
 		if m, _ := marcaPuerto(puerto); m != marca {
 			t.Errorf("puerto %d: %s", puerto, m)
 		}
+	}
+}
+
+func TestClasificar(t *testing.T) {
+	for _, caso := range []struct {
+		nombre   string
+		puerto   int
+		onvif    bool
+		probable bool
+		marca    string
+		pista    string
+	}{
+		{"solo HTTP", 80, false, false, "", "Puertos detectados: 80"},
+		{"RTSP", 554, false, true, "", "Puertos detectados: 554"},
+		{"Dahua", 37777, false, true, "dahua", "puerto 37777 (Dahua) · Puertos detectados: 37777"},
+		{"ONVIF", 80, true, true, "", "Puertos detectados: 80"},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			marca, pista := marcaPuerto(caso.puerto)
+			h := Hallazgo{Puertos: []int{caso.puerto}, ONVIF: caso.onvif, Marca: marca, Pista: pista}
+			clasificar(&h)
+			if h.Probable != caso.probable || h.Marca != caso.marca || h.Pista != caso.pista {
+				t.Fatalf("hallazgo: %+v", h)
+			}
+		})
 	}
 }
 
