@@ -112,7 +112,7 @@ func comprobar(ctx context.Context, cfg config.Config, mostrar bool) {
 		fmt.Printf("%s (%s) · marca %s · alcanzable: %s\n", suc.ID, suc.Nombre, suc.DVR.Marca, alcance)
 		for _, c := range suc.Camaras {
 			for _, hd := range []bool{false, true} {
-				direccion := marcas.URL(suc.DVR, c.Canal, hd)
+				direccion := marcas.URLSucursal(cfg.Receptor, suc, c.Canal, hd)
 				if !mostrar {
 					direccion = marcas.Enmascarar(direccion)
 				}

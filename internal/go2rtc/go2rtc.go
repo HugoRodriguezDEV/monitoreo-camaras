@@ -27,7 +27,7 @@ func Generar(cfg config.Config) ([]byte, error) {
 	for _, suc := range cfg.Sucursales {
 		for _, cam := range suc.Camaras {
 			for _, hd := range []bool{false, true} {
-				documento.Streams[marcas.Stream(suc.ID, cam.Canal, hd)] = marcas.URL(suc.DVR, cam.Canal, hd)
+				documento.Streams[marcas.Stream(suc.ID, cam.Canal, hd)] = marcas.URLSucursal(cfg.Receptor, suc, cam.Canal, hd)
 			}
 		}
 	}

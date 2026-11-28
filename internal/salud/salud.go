@@ -64,7 +64,7 @@ func Nuevo(cfg config.Config, sondas Sondas, alCambiar func(Cambio)) *Monitor {
 	ahora := time.Now().UTC()
 	estado := Estado{Actualizado: ahora, Sucursales: make([]Sucursal, len(cfg.Sucursales))}
 	for i, s := range cfg.Sucursales {
-		estado.Sucursales[i] = Sucursal{ID: s.ID, EnLinea: true, Desde: ahora}
+		estado.Sucursales[i] = Sucursal{ID: s.ID, EnLinea: !s.DVR.Envio, Desde: ahora}
 	}
 	cfg.Sucursales = slices.Clone(cfg.Sucursales)
 	return &Monitor{cfg: cfg, sondas: sondas, alCambiar: alCambiar, estado: estado, fallos: make([]int, len(cfg.Sucursales))}
@@ -134,7 +134,7 @@ func (m *Monitor) Actualizar(sucursales []config.Sucursal, version uint64) {
 		if anterior, ok := indices[s.ID]; ok && m.cfg.Sucursales[anterior].DVR == s.DVR {
 			estados[i], fallos[i] = m.estado.Sucursales[anterior], m.fallos[anterior]
 		} else {
-			estados[i] = Sucursal{ID: s.ID, EnLinea: true, Desde: ahora}
+			estados[i] = Sucursal{ID: s.ID, EnLinea: !s.DVR.Envio, Desde: ahora}
 		}
 	}
 	m.cfg.Sucursales = slices.Clone(sucursales)
@@ -155,8 +155,17 @@ func (m *Monitor) Sondear(ctx context.Context) {
 	}
 	resultados := make([]resultado, len(sucursales))
 	var apiEnLinea bool
+	var rutas map[string]bool
+	var errorReceptor error
+	if slices.ContainsFunc(sucursales, func(s config.Sucursal) bool { return s.DVR.Envio }) {
+		rutas, errorReceptor = RutasRecibidas(ctx, m.cfg.Receptor)
+	}
 	var grupo sync.WaitGroup
 	for i, suc := range sucursales {
+		if suc.DVR.Envio {
+			resultados[i].err = comprobarEnvio(suc, rutas, errorReceptor)
+			continue
+		}
 		grupo.Go(func() {
 			latencia, err := m.sondas.TCP(ctx, suc.DVR.Direccion())
 			resultados[i] = resultado{latencia, err}
@@ -189,8 +198,13 @@ func (m *Monitor) Sondear(ctx context.Context) {
 			if m.fallos[i] < m.cfg.Salud.CaidoTrasFallos {
 				m.fallos[i]++
 			}
-			enLinea = m.fallos[i] < m.cfg.Salud.CaidoTrasFallos
-			s.Error = "No se pudo establecer la conexión TCP"
+			if sucursales[i].DVR.Envio {
+				enLinea = false
+				s.Error = r.err.Error()
+			} else {
+				enLinea = m.fallos[i] < m.cfg.Salud.CaidoTrasFallos
+				s.Error = "No se pudo establecer la conexión TCP"
+			}
 			s.LatenciaMS = 0
 		}
 		if enLinea != s.EnLinea {

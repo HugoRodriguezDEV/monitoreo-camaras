@@ -184,7 +184,7 @@ func (a *Almacen) EditarSucursales(editar func([]config.Sucursal) ([]config.Sucu
 	if err != nil {
 		return err
 	}
-	if err := config.ValidarSucursales(lista); err != nil {
+	if err := a.cfg.ValidarSucursales(lista); err != nil {
 		return err
 	}
 	if err := Guardar(a.dir, "sucursales.json", lista); err != nil {

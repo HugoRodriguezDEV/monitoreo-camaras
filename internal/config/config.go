@@ -17,6 +17,7 @@ import (
 )
 
 type Config struct {
+	Receptor   Receptor
 	Datos      string
 	Servidor   Servidor
 	Go2rtc     Go2rtc
@@ -50,11 +51,12 @@ type Telegram struct {
 	ChatID string `yaml:"chat_id" json:"chatId"`
 }
 type Sucursal struct {
-	ID      string   `json:"id"`
-	Nombre  string   `json:"nombre"`
-	DVR     DVR      `json:"dvr"`
-	Camaras []Camara `json:"camaras"`
-	Huella  *Huella  `json:"huella,omitempty"`
+	ID         string   `json:"id"`
+	Nombre     string   `json:"nombre"`
+	DVR        DVR      `json:"dvr"`
+	Camaras    []Camara `json:"camaras"`
+	Huella     *Huella  `json:"huella,omitempty"`
+	ClaveEnvio string   `yaml:"clave_envio,omitempty" json:"claveEnvio,omitempty"`
 }
 type Huella struct {
 	MAC         string    `json:"mac"`
@@ -65,6 +67,7 @@ type Huella struct {
 }
 
 type DVR struct {
+	Envio  bool   `json:"envio,omitempty"`
 	Marca  string `json:"marca"`
 	Host   string `json:"host"`
 	Puerto int    `json:"puerto"`
@@ -182,10 +185,13 @@ func (c Config) Validar() error {
 	if err := c.ValidarSistema(); err != nil {
 		return err
 	}
-	return ValidarSucursales(c.Sucursales)
+	return c.ValidarSucursales(c.Sucursales)
 }
 
 func (c Config) ValidarSistema() error {
+	if err := c.Receptor.validar(); err != nil {
+		return err
+	}
 	hostAPI, puertoAPI, err := net.SplitHostPort(c.Go2rtc.API)
 	puerto, errPuerto := strconv.Atoi(puertoAPI)
 	if err != nil || errPuerto != nil || puerto < 1 || puerto > 65535 ||
@@ -204,6 +210,15 @@ func (c Config) ValidarSistema() error {
 	return nil
 }
 
+func (c Config) ValidarSucursales(sucursales []Sucursal) error {
+	for _, s := range sucursales {
+		if s.DVR.Envio && (c.Receptor.Publico == "" || s.ClaveEnvio == "") {
+			return fmt.Errorf("sucursal %q: el envío necesita un receptor y una clave de publicación", s.ID)
+		}
+	}
+	return ValidarSucursales(sucursales)
+}
+
 func ValidarSucursales(sucursales []Sucursal) error {
 	ids := make(map[string]bool)
 	for i, s := range sucursales {
@@ -214,23 +229,25 @@ func ValidarSucursales(sucursales []Sucursal) error {
 			return fmt.Errorf("sucursal %q, id: repetido", s.ID)
 		}
 		ids[s.ID] = true
-		switch s.DVR.Marca {
-		case "hikvision", "dahua", "uniview", "xmeye", "onvif":
-		case "rtsp":
-			if strings.TrimSpace(s.DVR.RutaSub) == "" {
-				return fmt.Errorf("sucursal %q, dvr.ruta_sub: obligatoria para rtsp", s.ID)
+		if !s.DVR.Envio {
+			switch s.DVR.Marca {
+			case "hikvision", "dahua", "uniview", "xmeye", "onvif":
+			case "rtsp":
+				if strings.TrimSpace(s.DVR.RutaSub) == "" {
+					return fmt.Errorf("sucursal %q, dvr.ruta_sub: obligatoria para rtsp", s.ID)
+				}
+			default:
+				return fmt.Errorf("sucursal %q, dvr.marca: marca desconocida", s.ID)
 			}
-		default:
-			return fmt.Errorf("sucursal %q, dvr.marca: marca desconocida", s.ID)
-		}
-		if strings.TrimSpace(s.DVR.Host) == "" {
-			return fmt.Errorf("sucursal %q, dvr.host: obligatorio", s.ID)
-		}
-		if s.DVR.Puerto < 0 || s.DVR.Puerto > 65535 {
-			return fmt.Errorf("sucursal %q, dvr.puerto: fuera de rango", s.ID)
-		}
-		if s.DVR.PuertoWeb < 0 || s.DVR.PuertoWeb > 65535 {
-			return fmt.Errorf("sucursal %q, dvr.puerto_web: fuera de rango", s.ID)
+			if strings.TrimSpace(s.DVR.Host) == "" {
+				return fmt.Errorf("sucursal %q, dvr.host: obligatorio", s.ID)
+			}
+			if s.DVR.Puerto < 0 || s.DVR.Puerto > 65535 {
+				return fmt.Errorf("sucursal %q, dvr.puerto: fuera de rango", s.ID)
+			}
+			if s.DVR.PuertoWeb < 0 || s.DVR.PuertoWeb > 65535 {
+				return fmt.Errorf("sucursal %q, dvr.puerto_web: fuera de rango", s.ID)
+			}
 		}
 		if len(s.Camaras) == 0 {
 			return fmt.Errorf("sucursal %q, camaras: se requiere al menos una cámara", s.ID)
