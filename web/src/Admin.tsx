@@ -1,9 +1,10 @@
+import { useEstado } from './useEstado'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { admin, api, dvrNuevo, ErrorApi, solicitud, type Ajustes, type Identificacion, type Sucursal, type Vinculo } from './api'
 import { Advertencias, CamposCamara, CamposDvr, CamposSucursal, Marco, Mensajes } from './Formularios'
 
 type Inicio = { configurado: boolean; sesion: boolean }
-type Pestaña = 'Sucursales' | 'Ajustes' | 'Vínculos'
+type Pestaña = 'Sucursales' | 'Ajustes' | 'Laptops autorizadas'
 
 export default function Admin() {
   const [inicio, setInicio] = useState<Inicio>()
@@ -52,7 +53,15 @@ export default function Admin() {
   </Marco>
 }
 
+function estadoEnvio(s: Pick<Sucursal, 'enLinea' | 'desde'>) {
+  if (s.enLinea) return 'Recibiendo video'
+  if (!s.desde || s.desde.startsWith('0001-')) return 'Sin video'
+  const hora = new Date(s.desde).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false })
+  return `Sin video desde ${hora}`
+}
+
 function Panel({ salir }: { salir: (mensaje?: string) => void }) {
+  const { estado } = useEstado()
   const [pestaña, setPestaña] = useState<Pestaña>('Sucursales')
   const [sucursales, setSucursales] = useState<Sucursal[]>()
   const [ajustes, setAjustes] = useState<Ajustes>()
@@ -87,7 +96,7 @@ function Panel({ salir }: { salir: (mensaje?: string) => void }) {
     void ejecutar(async () => {
       if (pestaña === 'Sucursales') await cargarSucursales()
       if (pestaña === 'Ajustes') setAjustes(await api<Ajustes>(admin + '/ajustes'))
-      if (pestaña === 'Vínculos') await cargarVinculos()
+      if (pestaña === 'Laptops autorizadas') await cargarVinculos()
     })
   }, [pestaña, ejecutar, cargarSucursales, cargarVinculos])
   useEffect(() => {
@@ -127,7 +136,7 @@ function Panel({ salir }: { salir: (mensaje?: string) => void }) {
 
   return <div className="pila">
     <nav className="acciones navegacion" aria-label="Secciones del panel">
-      {(['Sucursales', 'Ajustes', 'Vínculos'] as const).map(p => <button key={p} disabled={ocupado}
+      {(['Sucursales', 'Ajustes', 'Laptops autorizadas'] as const).map(p => <button key={p} disabled={ocupado}
         aria-current={pestaña === p ? 'page' : undefined} onClick={() => {
           setPestaña(p)
           setEdicion(undefined)
@@ -145,7 +154,7 @@ function Panel({ salir }: { salir: (mensaje?: string) => void }) {
       <h2>{edicion.original ? 'Editar sucursal' : 'Agregar sucursal'}</h2>
       <fieldset className="pila" disabled={ocupado}>
         <CamposSucursal datos={edicion.datos} fijo={!!edicion.original} cambiar={datos => setEdicion({ ...edicion, datos: { ...edicion.datos, ...datos } })} />
-        <CamposDvr dvr={edicion.datos.dvr} conservar={!!edicion.original} cambiar={dvr => setEdicion({ ...edicion, datos: { ...edicion.datos, dvr } })} />
+        {!edicion.datos.dvr.envio && <CamposDvr dvr={edicion.datos.dvr} conservar={!!edicion.original} cambiar={dvr => setEdicion({ ...edicion, datos: { ...edicion.datos, dvr } })} />}
         <h3>Cámaras</h3>
         {edicion.datos.camaras.map((camara, i) => <div className="fila-camara pila" key={i}>
           <CamposCamara camara={camara} editable cambiar={c => setEdicion({
@@ -173,19 +182,21 @@ function Panel({ salir }: { salir: (mensaje?: string) => void }) {
       {sucursales?.length === 0 && <p className="tarjeta">Sin sucursales todavía.</p>}
       {sucursales?.map(s => <article className="tarjeta pila" key={s.id}>
         <div className="acciones"><h3>{s.nombre}</h3>
-          <span className={`estado al-final ${s.enLinea ? 'conectado' : ''}`}>{s.enLinea === undefined ? 'Estado pendiente' : s.enLinea ? 'En línea' : 'Sin conexión'}</span>
+          <span className={`estado al-final ${s.enLinea ? 'conectado' : ''}`}>{s.dvr.envio ? estadoEnvio(estado === 'desconocido' ? s : estado.sucursales.find(actual => actual.id === s.id) ?? s) : s.enLinea === undefined ? 'Estado pendiente' : s.enLinea ? 'En línea' : 'Sin conexión'}</span>
         </div>
-        <p className="detalle">{s.dvr.marca} · {s.dvr.host} · {s.camaras.length} {s.camaras.length === 1 ? 'cámara' : 'cámaras'}</p>
+        <p className="detalle">{s.dvr.envio ? 'El DVR envía video' : `${s.dvr.marca} · ${s.dvr.host}`} · {s.camaras.length} {s.camaras.length === 1 ? 'cámara' : 'cámaras'}</p>
         {s.error && <p className="detalle">{s.error}</p>}
-        <div><strong>Huella del DVR</strong>
+        {!s.dvr.envio && <div><strong>Huella del DVR</strong>
           <p className="detalle">{[s.huella?.modelo, s.huella?.serie && `Serie ${s.huella.serie}`, s.huella?.mac && `MAC ${s.huella.mac}`].filter(Boolean).join(' · ') || 'Pendiente de identificar'}</p>
           {s.huella?.actualizada && <p className="detalle">Actualizada el {new Date(s.huella.actualizada).toLocaleString('es-MX')}</p>}
-        </div>
+        </div>}
         {identificacion?.id === s.id && <Advertencias datos={identificacion.datos} />}
         <div className="acciones">
           <button disabled={ocupado} onClick={() => setEdicion({ original: s.id, datos: { ...s, dvr: { ...s.dvr, password: '' } } })}>Editar</button>
-          <button disabled={ocupado} onClick={() => operar(s, 'identificar')}>Identificar DVR</button>
-          <button disabled={ocupado} onClick={() => operar(s, 'reiniciar')}>Reiniciar DVR</button>
+          {!s.dvr.envio && <>
+            <button disabled={ocupado} onClick={() => operar(s, 'identificar')}>Identificar DVR</button>
+            <button disabled={ocupado} onClick={() => operar(s, 'reiniciar')}>Reiniciar DVR</button>
+          </>}
           <button className="peligro" disabled={ocupado} onClick={() => operar(s, 'borrar')}>Borrar</button>
         </div>
       </article>)}
@@ -222,7 +233,7 @@ function Panel({ salir }: { salir: (mensaje?: string) => void }) {
         <small>La prueba usa los ajustes guardados.</small>
       </fieldset>
     </form>}
-    {pestaña === 'Vínculos' && <>
+    {pestaña === 'Laptops autorizadas' && <>
       <form className="tarjeta pila" onSubmit={e => {
         e.preventDefault()
         void ejecutar(async () => {
@@ -232,27 +243,28 @@ function Panel({ salir }: { salir: (mensaje?: string) => void }) {
           await cargarVinculos()
         })
       }}>
-        <h2>Crear vínculo</h2>
-        <label>Nombre del vínculo<input required value={nombre} onChange={e => setNombre(e.target.value)} /></label>
-        <button className="primario" disabled={ocupado}>Crear vínculo</button>
+        <h2>Autorizar una laptop</h2>
+        <p>Genera un código para que el asistente de esa laptop pueda registrar sucursales.</p>
+        <label>Nombre de la laptop<input required value={nombre} onChange={e => setNombre(e.target.value)} /></label>
+        <button className="primario" disabled={ocupado}>Generar código</button>
       </form>
       {token && <div className="tarjeta pila">
-        <label>Token para pegar en el asistente<input ref={campoToken} readOnly value={token} onFocus={e => e.target.select()} /></label>
+        <label>Código para pegar en el asistente<input ref={campoToken} readOnly value={token} onFocus={e => e.target.select()} /></label>
         <small>Cópialo ahora. Solo se muestra esta vez.</small>
         <div className="acciones"><button onClick={() => void ejecutar(async () => {
           if (navigator.clipboard) await navigator.clipboard.writeText(token)
           else {
             campoToken.current?.select()
-            if (!document.execCommand('copy')) throw new Error('Selecciona el token y cópialo con el teclado.')
+            if (!document.execCommand('copy')) throw new Error('Selecciona el código y cópialo con el teclado.')
           }
-          setAviso('Token copiado.')
-        })}>Copiar token</button><button onClick={() => setToken('')}>Ocultar token</button></div>
+          setAviso('Código copiado.')
+        })}>Copiar código</button><button onClick={() => setToken('')}>Ocultar código</button></div>
       </div>}
-      {vinculos?.length === 0 && <p className="tarjeta">Todavía no hay vínculos.</p>}
+      {vinculos?.length === 0 && <p className="tarjeta">Todavía no hay laptops autorizadas.</p>}
       {vinculos?.map(v => <article className="tarjeta acciones" key={v.id}>
         <div><h3>{v.nombre}</h3><p className="detalle">{v.ultimoUso && !v.ultimoUso.startsWith('0001') ? `Último uso: ${new Date(v.ultimoUso).toLocaleString('es-MX')}` : 'Sin uso todavía'}</p></div>
         <button className="al-final peligro" disabled={ocupado} onClick={() => {
-          if (confirm(`¿Revocar el vínculo ${v.nombre}?`)) void ejecutar(async () => {
+          if (confirm(`¿Quitar el acceso a ${v.nombre}?`)) void ejecutar(async () => {
             await api(admin + '/vinculos/' + encodeURIComponent(v.id), solicitud('DELETE'))
             setToken('')
             await cargarVinculos()

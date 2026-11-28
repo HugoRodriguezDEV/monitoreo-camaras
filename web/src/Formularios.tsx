@@ -63,11 +63,11 @@ const explicaciones: Record<string, string> = {
   resolucion_alta: 'La vista general usa una imagen más ligera para mostrar varias cámaras a la vez.',
 }
 
-export function Advertencias({ datos }: { datos: Identificacion }) {
+export function Advertencias({ datos, envio = false }: { datos: Identificacion; envio?: boolean }) {
   return datos.advertencias?.map(({ codigo, mensaje, nivel }, i) =>
     <div key={i} className={`mensaje ${nivel === 'error' ? 'problema' : 'advertencia'}`}>
       <strong>{mensaje}</strong>
-      {explicaciones[codigo] && <div>{explicaciones[codigo]}</div>}
+      {!(envio && codigo === 'dhcp') && explicaciones[codigo] && <div>{explicaciones[codigo]}</div>}
     </div>,
   )
 }
