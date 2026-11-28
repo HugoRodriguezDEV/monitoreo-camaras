@@ -3,7 +3,7 @@ import { api, dvrNuevo, instalador, respuesta, solicitud, type Camara, type Dvr,
 import { Advertencias, CamposCamara, CamposDvr, CamposSucursal, Marco, Mensajes } from './Formularios'
 
 type Central = { url: string; vinculado: boolean; nombre: string }
-type Hallazgo = { ip: string; marca: string; modelo: string; pista: string }
+type Hallazgo = { ip: string; marca: string; modelo: string; pista: string; probable: boolean }
 type Barrido = { terminado: boolean; hechos: number; total: number; hallazgos: Hallazgo[] }
 type SucursalCentral = Pick<Sucursal, 'id' | 'nombre'> & { dvr: Pick<Dvr, 'host'> }
 const pasos = ['Central', 'Buscar', 'Acceso', 'Revisión y vista previa', 'Enviar']
@@ -170,6 +170,15 @@ export default function Instalar() {
   const repetidas = soloExportar || !redDvr ? [] : existentes.filter(s => s.id !== sucursal.id && rango(s.dvr.host) === redDvr)
   const reemplazo = soloExportar ? undefined : existentes.find(s => s.id === sucursal.id)
   const sinCanales = !identificacion?.identidad.canales?.length
+  const probables = barrido?.hallazgos?.filter(h => h.probable) ?? []
+  const otros = barrido?.hallazgos?.filter(h => !h.probable) ?? []
+
+  function tarjetaHallazgo(h: Hallazgo) {
+    return <article key={h.ip} className="hallazgo acciones">
+      <div><h3>{h.marca || (h.probable ? 'Marca desconocida' : 'Otro equipo')} {h.modelo}</h3><p>{h.ip}</p><p className="detalle">{h.pista}</p></div>
+      <button className="al-final" onClick={() => seleccionar(h)}>{h.probable ? 'Usar este DVR' : 'Usar este equipo'}</button>
+    </article>
+  }
 
   return <Marco titulo="Asistente de instalación">
     {exito ? <section className="tarjeta pila">
@@ -203,11 +212,12 @@ export default function Instalar() {
             <label>Progreso de búsqueda<progress value={barrido?.hechos ?? 0} max={barrido?.total || 1} /></label>
             <p role="status">{barrido?.terminado ? 'Búsqueda terminada.' : 'Buscando equipos…'} {barrido?.total ? `${barrido.hechos} de ${barrido.total} direcciones revisadas.` : ''}</p>
           </div>}
-          {barrido?.hallazgos?.map(h => <div key={h.ip} className="hallazgo acciones">
-            <div><h3>{h.marca || 'Marca desconocida'} {h.modelo}</h3><p>{h.ip}</p><p className="detalle">{h.pista}</p></div>
-            <button className="al-final" onClick={() => seleccionar(h)}>Usar este DVR</button>
-          </div>)}
-          {barrido?.terminado && !barrido.hallazgos?.length && <p>No se encontraron equipos. Puedes agregar un DVR a mano.</p>}
+          {probables.map(tarjetaHallazgo)}
+          {barrido?.terminado && probables.length === 0 && <p>No se encontraron DVR probables. Si conoces la dirección del DVR, elige «Agregar a mano».</p>}
+          {otros.length > 0 && <details className="otros-equipos">
+            <summary>Otros equipos en la red (probablemente no son DVR)</summary>
+            <div className="pila">{otros.map(tarjetaHallazgo)}</div>
+          </details>}
         </>}
         {paso === 2 && <form className="pila" onSubmit={identificar}>
           <p>Usa el usuario y la contraseña con los que entras al DVR.</p>

@@ -69,6 +69,9 @@
 .mensaje.advertencia { color: var(--precaucion); }
 .gestion .problema { color: var(--peligro); }
 .fila-camara, .hallazgo { padding: .85rem; border: 1px solid var(--borde); border-radius: .65rem; }
+.otros-equipos { width: 100%; }
+.otros-equipos summary { cursor: pointer; }
+.otros-equipos > .pila { margin-top: .75rem; }
 .pasos { display: flex; flex-wrap: wrap; list-style-position: inside; gap: .45rem; margin: 0; padding: 0; color: var(--tenue); }
 .pasos li { padding: .3rem .65rem; border: 1px solid var(--borde); border-radius: .45rem; font-size: .9rem; }
 .pasos [aria-current] { color: var(--acento); border-color: currentColor; font-weight: 700; background: var(--panel); }
